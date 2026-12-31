@@ -54,8 +54,12 @@ class UI:
         def fit(p, height):
             if not p: return None
             p, height = p.convert(), round(height)
-            return p if p.get_height() == height else pygame.transform.smoothscale(p, (round(p.get_width() * height / p.get_height()), height))
-        self.cover = fit(cover, self.h)
+            if p.get_height() == height: return p
+            p = pygame.transform.smoothscale(p, (round(p.get_width() * height / p.get_height()), height))
+            # resizing shifts colours by a step or two; put the background back to exactly the menu's colour
+            pygame.transform.threshold(p, p.copy(), BG, (4, 4, 4), BG, 1, None, True)
+            return p
+        self.cover = fit(cover, min(self.w, self.h))
         if boot: self.splash()
         self.logo = fit(logo, 128 * self.u)
         pygame.font.init(); pygame.joystick.init(); gc.init()
@@ -187,7 +191,7 @@ class UI:
     def splash(self, status=''):
         """The start-up picture, same as the one shown while the Pi boots, with a line of text under it."""
         self.screen.fill(BG)
-        if self.cover: self.screen.blit(self.cover, ((self.w - self.cover.get_width()) // 2, 0))
+        if self.cover: self.screen.blit(self.cover, ((self.w - self.cover.get_width()) // 2, (self.h - self.cover.get_height()) // 2))
         if status: self.text(status, self.small, DIM, self.w // 2, 985 * self.u, center=True)
         self.show()
 

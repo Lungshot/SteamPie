@@ -62,7 +62,7 @@ systemctl -q disable avahi-daemon.service avahi-daemon.socket sshswitch.service 
 # boot picture: the Pi kernel draws it full screen before anything else starts. It is lost when the graphics driver takes over, so a udev rule paints it again.
 install -m644 $S/boot.tga /usr/lib/firmware/logo.tga
 python3 /opt/steampie/paint.py make
-echo 'ACTION=="add", SUBSYSTEM=="graphics", KERNEL=="fb0", RUN+="/opt/steampie/paint.py"' >/etc/udev/rules.d/90-steampie-picture.rules
+echo 'ACTION=="add", SUBSYSTEM=="graphics", KERNEL=="fb0", TEST=="/opt/steampie/paint.py", RUN+="/opt/steampie/paint.py"' >/etc/udev/rules.d/90-steampie-picture.rules
 cat >/etc/initramfs-tools/hooks/steampie-logo <<'H'
 #!/bin/sh
 [ "$1" = prereqs ] && exit 0

@@ -366,7 +366,7 @@ def ssh_password(a):
 def power(a):
     if a.get('what') not in ('reboot', 'poweroff'):
         raise Fail('Unknown action.')
-    run('systemctl', a['what'])
+    run('systemctl', '--no-wall', a['what'])  # no message over the picture
     return {}
 
 

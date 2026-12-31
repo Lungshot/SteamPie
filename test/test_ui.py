@@ -93,4 +93,6 @@ def flaky(a, **k):
 menu.helper = flaky; case('no controller, Bluetooth failing', menu.main, []); print('   looked', len(looks), 'times'); menu.helper = fake
 state['online'] = 'no'
 ui.splash('Connecting to the network…'); pygame.image.save(ui.screen, str(shots / '18-splash.png'))
+side = ui.logo.get_size(); ring = {tuple(ui.logo.get_at((x, y)))[:3] for x in range(side[0]) for y in range(side[1]) if x in (0, side[0] - 1) or y in (0, side[1] - 1)}
+print('OK ' if ring == {menu.BG} else 'BAD', 'logo background', ring, side)
 w, h = ui.screen.get_size(); print('corner colours', {tuple(ui.screen.get_at(p))[:3] for p in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))}, 'menu', menu.BG)
