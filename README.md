@@ -21,7 +21,7 @@ Hold **Start and Select** (**+ and −** on a Nintendo controller) for 5 seconds
 | --- | --- |
 | Start Steam Link | Opens Steam Link |
 | Network | Wi-Fi, automatic or manual IP address, saved networks |
-| Controllers | Pair or remove Bluetooth controllers |
+| Controllers | Pair or remove Bluetooth controllers; swap A/B and X/Y on Nintendo controllers, in the menu only |
 | Tailscale | Connect to your own private network; sign in by scanning a code with your phone |
 | Steam Link options | Connect to the PC by itself, display mode, update |
 | Remote access | Shows the SSH address and changes the SSH password |

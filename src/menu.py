@@ -3,7 +3,7 @@
 
 Exit codes tell session.sh what to do next: 0 start Steam Link, 10 start it and check for an update.
 """
-import json, os, pathlib, subprocess, sys, threading, time
+import json, os, pathlib, re, subprocess, sys, threading, time
 os.environ.setdefault('PYGAME_HIDE_SUPPORT_PROMPT', '1')
 os.environ.setdefault('SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS', '1')
 import pygame
@@ -13,6 +13,15 @@ CONF = pathlib.Path(os.environ.get('STEAMPIE_CONF', pathlib.Path.home() / '.conf
 HELPER = os.environ.get('STEAMPIE_HELPER', 'sudo -n /opt/steampie/helper.py').split()
 BG, PANEL, SEL, TEXT, DIM, GOOD, BAD = ((13, 18, 40), (30, 38, 66), (45, 125, 210), (240, 244, 248),
                                         (150, 165, 180), (95, 200, 120), (240, 120, 100))
+
+
+# Swaps for Nintendo controllers, in this menu only: setting -> (what the buttons do, what they are called)
+FLIPS = {'flip_ab': ({'ok': 'back', 'back': 'ok'}, {'A': 'B', 'B': 'A'}),
+         'flip_xy': ({'del': 'space', 'space': 'del'}, {'X': 'Y', 'Y': 'X'})}
+
+
+def nintendo(joy):
+    return joy.get_guid()[8:12] == '7e05' or bool(re.search(r'nintendo|joy-?con|^pro controller', joy.get_name(), re.I))
 
 
 def helper(action, **args):
@@ -67,6 +76,7 @@ class UI:
         f = lambda px, bold='': pygame.font.Font(path % bold, max(10, int(px * self.u)))
         self.big, self.mid, self.small = f(58, '-Bold'), f(38), f(28)
         self.pads, self.raw = {}, {}
+        self.nin, self.last, self.conf = set(), None, load()  # Nintendo controllers, the controller used last, settings
         self.queue = []; self.held, self.next = None, 0
         for i in range(pygame.joystick.get_count()):
             self.plug(i)
@@ -75,14 +85,30 @@ class UI:
     def plug(self, i):
         try:
             if gc.is_controller(i):
-                c = gc.Controller(i); self.pads[c.as_joystick().get_instance_id()] = c
+                c = gc.Controller(i); j = c.as_joystick(); self.pads[j.get_instance_id()] = c
             else:
                 j = pygame.joystick.Joystick(i); self.raw[j.get_instance_id()] = j
+            self.last = j.get_instance_id()
+            if nintendo(j): self.nin.add(self.last)
         except pygame.error:
             pass
 
     def has_pad(self):
         return bool(self.pads or self.raw)
+
+    def flips(self, pad):
+        return [f for k, f in FLIPS.items() if pad in self.nin and self.conf.get(k)]
+
+    def press(self, pad, act):
+        self.last = pad
+        for acts, _ in self.flips(pad): act = acts.get(act, act)
+        self.queue.append(act)
+
+    def letters(self, hint):
+        """Name the buttons ({A}, {B}, {X}, {Y}) as they work on the controller used last."""
+        names = dict(zip('ABXY', 'ABXY'))
+        for _, swap in self.flips(self.last): names.update(swap)
+        return re.sub(r'\{([ABXY])\}', lambda m: names[m[1]], hint)
 
     def direction(self):
         x = y = 0
@@ -127,16 +153,16 @@ class UI:
             if e.type == pygame.JOYDEVICEADDED:
                 self.plug(e.device_index)
             elif e.type == pygame.JOYDEVICEREMOVED:
-                self.pads.pop(e.instance_id, None); self.raw.pop(e.instance_id, None)
+                self.pads.pop(e.instance_id, None); self.raw.pop(e.instance_id, None); self.nin.discard(e.instance_id)
             elif e.type == pygame.CONTROLLERBUTTONDOWN and e.button in btn:
-                q.append(btn[e.button])
+                self.press(e.instance_id, btn[e.button])
             elif e.type == pygame.CONTROLLERBUTTONDOWN and e.button in dpad:
                 tap(dpad[e.button])
             elif e.type == pygame.JOYHATMOTION and e.instance_id in self.raw and any(e.value):
                 hx, hy = e.value
                 tap(('up' if hy > 0 else 'down') if hy else ('right' if hx > 0 else 'left'))
             elif e.type == pygame.JOYBUTTONDOWN and e.instance_id in self.raw:
-                if e.button < 4: q.append(('ok', 'back', 'del', 'space')[e.button])
+                if e.button < 4: self.press(e.instance_id, ('ok', 'back', 'del', 'space')[e.button])
             elif e.type == pygame.KEYDOWN:
                 if e.key in keys: q.append(keys[e.key])
                 elif e.unicode and e.unicode.isprintable(): q.append(('char', e.unicode))
@@ -183,7 +209,7 @@ class UI:
             side = self.logo.get_width() + 30 * u
             self.screen.blit(self.logo, (self.w - 120 * u - self.logo.get_width(), 32 * u))
         self.text(title, self.big, TEXT, 120 * u, 80 * u, self.w - 240 * u - side)
-        self.text(hint, self.small, DIM, 120 * u, self.h - 95 * u, self.w - 240 * u)
+        self.text(self.letters(hint), self.small, DIM, 120 * u, self.h - 95 * u, self.w - 240 * u)
 
     def show(self):
         pygame.display.flip(); self.clock.tick(30)
@@ -209,7 +235,7 @@ class UI:
                 r = poll()
                 if r is not None: return r
             u = self.u
-            self.frame(title, 'Up/Down  Move      A  Select' + (f'      B  {back}' if back else ''))
+            self.frame(title, 'Up/Down  Move      {A}  Select' + (f'      {{B}}  {back}' if back else ''))
             y = 175 * u
             for line in self.wrap(note, self.small, self.w - 240 * u) if note else []:
                 self.text(line, self.small, DIM, 120 * u, y); y += 40 * u
@@ -235,7 +261,7 @@ class UI:
         while not end or time.time() < end:
             if any(e in ('ok', 'back', 'done') for e in self.events()):
                 return
-            self.frame(title, 'A  OK')
+            self.frame(title, '{A}  OK')
             y = 330 * self.u
             for line in self.wrap(body, self.mid, self.w - 240 * self.u):
                 self.text(line, self.mid, color, 120 * self.u, y); y += 56 * self.u
@@ -301,7 +327,7 @@ class UI:
                 value = value[:128]
                 grid = pages[page]
             u = self.u
-            self.frame(title, 'A  Type    B  Cancel    X  Delete    ' + ('' if numeric else 'Y  Space    L/R  Shift    ') + 'Start  Done')
+            self.frame(title, '{A}  Type    {B}  Cancel    {X}  Delete    ' + ('' if numeric else '{Y}  Space    L/R  Shift    ') + 'Start  Done')
             field = pygame.Rect(int(120 * u), int(190 * u), int(self.w - 240 * u), int(90 * u))
             pygame.draw.rect(self.screen, PANEL, field, border_radius=int(12 * u))
             s = value + ('|' if int(time.time() * 2) % 2 else '')
@@ -455,6 +481,7 @@ def pair(ui, auto=False):
 
 
 def controllers(ui):
+    at = 0
     while True:
         r = ui.busy('Controllers', 'Checking…', helper, 'bt_list')
         devs = r.get('devices', [])
@@ -463,9 +490,14 @@ def controllers(ui):
             state = 'Connected' if d['connected'] else 'Not connected'
             rows.append((d['name'], state + (f"   {d['battery']}%" if d['battery'] else ''), d))
         pads = [c.as_joystick().get_name() for c in ui.pads.values()] + [j.get_name() for j in ui.raw.values()]
-        d = ui.menu('Controllers', rows, 'In use now: ' + (', '.join(pads) or 'none') + '\nControllers with a cable or USB receiver need no pairing.')
+        rows += [('Swap A and B', 'On' if ui.conf.get('flip_ab') else 'Off', 'flip_ab'), ('Swap X and Y', 'On' if ui.conf.get('flip_xy') else 'Off', 'flip_xy')]
+        d = ui.menu('Controllers', rows, 'In use now: ' + (', '.join(pads) or 'none') + '\nControllers with a cable or USB receiver need no pairing.\n'
+                    'The swaps are for Nintendo controllers and work in this menu only, not in games.', start=at)
         if d is None: return
+        at = [x[2] for x in rows].index(d)
         if d == 'pair': pair(ui)
+        elif isinstance(d, str):
+            store(**{d: not ui.conf.get(d)}); ui.conf = load()
         elif ui.confirm(f"Remove {d['name']}?", 'You can pair it again later.', 'Yes, remove it'):
             failed(ui, helper('bt_remove', mac=d['mac']))
 
@@ -499,7 +531,7 @@ def qr(ui, url):
         if state.get('state') == 'Running':
             return ui.message('Tailscale', 'Connected.', GOOD, 4)
         u = ui.u
-        ui.frame('Sign in to Tailscale', 'B  Cancel')
+        ui.frame('Sign in to Tailscale', '{B}  Cancel')
         ui.text('Scan this with your phone and sign in. This happens once.', ui.mid, TEXT, 120 * u, 180 * u)
         cell = int(620 * u / len(m)); x0, y0 = int((ui.w - cell * len(m)) / 2), int(260 * u)
         pygame.draw.rect(ui.screen, (255, 255, 255), (x0, y0, cell * len(m), cell * len(m)))
@@ -575,7 +607,7 @@ def main():
     note = 'Steam Link closed unexpectedly. Try again, or try the other display mode in Steam Link options.' if why == 'crash' else ''
     at = 0
     while True:
-        rows = [('Start Steam Link', '', 'start'), ('Network', 'Wi-Fi and IP settings', network), ('Controllers', 'Pair or remove', controllers),
+        rows = [('Start Steam Link', '', 'start'), ('Network', 'Wi-Fi and IP settings', network), ('Controllers', 'Pair, remove, swap buttons', controllers),
                 ('Tailscale', '', tailscale), ('Steam Link options', '', options), ('Remote access', 'SSH', remote), ('Power', 'Shut down or restart', power)]
         pick = ui.menu('SteamPie', rows, note, start=at, back='')
         note = ''

@@ -73,6 +73,13 @@ case('ip manual', lambda: menu.ip_settings(ui), ['ok', 'down', 'shot:7-ip', 'ok'
 case('controllers', lambda: menu.controllers(ui), ['shot:9-controllers', 'ok', 'ok', 'back'], ('bt_pair', {}))
 case('remove asks first', lambda: menu.controllers(ui), ['down', 'ok', 'ok', 'back'])
 print('   removed without yes:', any(c[0] == 'bt_remove' for c in calls))
+# the swap rows: both are saved, and the hints name the buttons as they now work, for a Nintendo controller only
+ui.nin, ui.last = {7}, 7
+case('swap buttons', lambda: menu.controllers(ui), ['up', 'ok', 'up', 'ok', 'shot:19-swap', 'back']); hint = '{A} {B} {X} {Y}'
+print('OK ' if menu.load() == {'flip_xy': True, 'flip_ab': True} and ui.letters(hint) == 'B A Y X' else 'BAD', 'swapped hints', menu.load(), ui.letters(hint))
+case('swapped keyboard hints', lambda: ui.keyboard('Password'), ['shot:20-swapkeys', 'back'])
+ui.last = 8; print('OK ' if ui.letters(hint) == 'A B X Y' else 'BAD', 'other controllers keep their hints'); ui.last = 7
+case('swap back', lambda: menu.controllers(ui), ['up', 'ok', 'up', 'ok', 'back']); print('OK ' if ui.letters(hint) == 'A B X Y' else 'BAD', 'hints restored')
 case('tailscale qr', lambda: menu.tailscale(ui), ['ok', 'shot:10-tailscale', 'back', 'back'])
 off = fake
 menu.helper = lambda a, **k: {'ok': True, 'state': 'Running', 'address': '100.90.1.2', 'peers': ['living-room-pc', 'laptop'], 'url': ''} if a == 'ts_status' else off(a, **k)
