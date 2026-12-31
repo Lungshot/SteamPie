@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" alt="SteamPie logo" width="320"></p>
+
 # SteamPie
 
 SteamPie turns a Raspberry Pi 5 into a box that does one thing: stream games from your PC with Steam Link. You control it entirely with a game controller. No keyboard is needed.
@@ -27,6 +29,17 @@ Hold **Start and Select** (**+ and −** on a Nintendo controller) for 5 seconds
 | Remote access | Shows the SSH address and changes the SSH password |
 | Power | Shut down or restart |
 
+## Screenshots
+
+The networks and devices shown are examples.
+
+| | |
+| --- | --- |
+| ![Main menu](docs/screenshots/menu.png)<br>Main menu | ![Network](docs/screenshots/network.png)<br>Network |
+| ![Choose a Wi-Fi network](docs/screenshots/wifi.png)<br>Choose a Wi-Fi network | ![Type with the controller](docs/screenshots/keyboard.png)<br>Type with the controller |
+| ![Controllers and button swaps](docs/screenshots/controllers.png)<br>Controllers and button swaps | ![Tailscale](docs/screenshots/tailscale.png)<br>Tailscale |
+| ![Steam Link options](docs/screenshots/options.png)<br>Steam Link options | ![Remote access](docs/screenshots/remote-access.png)<br>Remote access |
+
 ## Remote access (SSH)
 
 SSH is on from the first start.
@@ -55,6 +68,7 @@ Write the image to an SD card with Raspberry Pi Imager. On Windows, `Write-Card.
 | Folder | Contents |
 | --- | --- |
 | `src` | The menu, its helper and the build steps |
+| `docs` | The logo and screenshots on this page |
 | `art` | The logo and the script that makes the boot and menu pictures from it |
 | `test` | Menu tests, emulator scripts, and `signin.sh`, `onpi.sh` and `updown.sh` for checking a real Pi over SSH |
 
