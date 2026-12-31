@@ -1,13 +1,14 @@
 #!/usr/bin/python3
 """Steam box menu: full screen, driven by a controller (a keyboard also works).
 
-Exit codes tell session.sh what to do next: 0 start Steam Link, 10 start it and check for an update.
+Exit code 0 tells session.sh to start Steam Link.
 """
 import datetime, json, os, pathlib, re, subprocess, sys, threading, time, zoneinfo
 os.environ.setdefault('PYGAME_HIDE_SUPPORT_PROMPT', '1')
 os.environ.setdefault('SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS', '1')
 import pygame
 from pygame._sdl2 import controller as gc
+import getapp
 
 CONF = pathlib.Path(os.environ.get('STEAMPIE_CONF', pathlib.Path.home() / '.config/steampie.json'))
 HELPER = os.environ.get('STEAMPIE_HELPER', 'sudo -n /opt/steampie/helper.py').split()
@@ -272,7 +273,7 @@ class UI:
         return self.menu(title, [('No, go back', '', False), (yes, '', True)], note) is True
 
     def busy(self, title, body, fn, *a, until=None, cover=False, **k):
-        """Run fn in the background and keep the screen alive."""
+        """Run fn in the background and keep the screen alive. body: text, or a function that returns it."""
         box = {}
         t = threading.Thread(target=lambda: box.update(r=fn(*a, **k)), daemon=True)
         t.start()
@@ -283,7 +284,7 @@ class UI:
                 self.splash(body); continue
             self.frame(title, '')
             y = 330 * self.u
-            for line in self.wrap(body, self.mid, self.w - 240 * self.u):
+            for line in self.wrap(body() if callable(body) else body, self.mid, self.w - 240 * self.u):
                 self.text(line, self.mid, TEXT, 120 * self.u, y); y += 56 * self.u
             for n in range(5):
                 on = int(time.time() * 4) % 5 == n
@@ -543,18 +544,36 @@ def qr(ui, url):
         ui.show()
 
 
+def get_app(ui):
+    """Download or update Steam Link. Returns the result, or None if it failed."""
+    p = {}
+    def body():
+        n = p.get('percent')
+        return ('Asking Valve for the newest version…' if n is None else f'Downloading… {n}%' if n < 100 else 'Checking and installing…') + \
+            "\n \nSteam Link is made by Valve and comes straight from Valve (about 30 MB).\nValve's Steam Subscriber Agreement applies to it.\nYou can leave this running."
+    r = ui.busy('Getting Steam Link', body, getapp.get, p)
+    return None if failed(ui, r) else r
+
+
+def start(ui):
+    """Leave the menu and start Steam Link; the first time, download it. Comes back only if that failed."""
+    if getapp.installed() or get_app(ui): sys.exit(0)
+
+
 def options(ui):
     at = 0
     while True:
         c = load()
         rows = [('Connect to the PC by itself', 'On' if c.get('autoconnect') else 'Off', 'autoconnect'),
                 ('Display mode', 'Compatible' if c.get('compat') else 'Standard', 'compat'),
-                ('Update Steam Link and start it', 'Needs internet', 'update')]
+                ('Update Steam Link', 'Needs internet', 'update')]
         pick = ui.menu('Steam Link options', rows, 'Turn on "Connect to the PC by itself" after you have paired your PC in Steam Link once.\n'
                        'Try the other display mode if Steam Link shows a black screen.', start=at)
         if pick is None: return
         if pick == 'update':
-            sys.exit(10)
+            r = get_app(ui)
+            if r: ui.message('Steam Link', 'Updated.' if r['new'] else 'You already have the newest version.', GOOD, 4)
+            at = 2; continue
         store(**{pick: not c.get(pick)})
         at = [x[2] for x in rows].index(pick)
 
@@ -645,10 +664,16 @@ def main():
                 if s.get('online') in ('yes', 'portal') or time.time() > deadline: return s
                 time.sleep(2)
         r = ui.busy('Starting', 'Connecting to the network…', settle, cover=True)
-        if r.get('online') == 'yes': sys.exit(0)
+        if r.get('online') == 'yes': return go(ui)
         if r.get('online') == 'portal': report_online(ui, r, (r.get('links') or [{'name': 'This network'}])[0]['name'])
         wifi(ui)
-        if helper('net_status').get('online') == 'yes': sys.exit(0)
+        if helper('net_status').get('online') == 'yes': return go(ui)
+    go(ui, why or 'menu')
+
+
+def go(ui, why=''):
+    """Straight to Steam Link after a start with internet; otherwise, or if that failed, the main menu."""
+    if not why: start(ui)
     note = 'Steam Link closed unexpectedly. Try again, or try the other display mode in Steam Link options.' if why == 'crash' else ''
     at = 0
     while True:
@@ -657,7 +682,7 @@ def main():
                 ('Time zone', '', timezone), ('Power', 'Shut down or restart', power)]
         pick = ui.menu('SteamPie', rows, note, start=at, back='')
         note = ''
-        if pick == 'start': sys.exit(0)
+        if pick == 'start': start(ui); continue
         at = [x[2] for x in rows].index(pick)
         pick(ui)
 

@@ -6,12 +6,19 @@ SteamPie turns a Raspberry Pi 5 into a box that does one thing: stream games fro
 
 It is built on Raspberry Pi OS Lite (Debian 13, 64-bit) and has no desktop.
 
+## Install
+
+1. Download `SteamPie-1.0.img.xz` from [Releases](https://github.com/Lungshot/SteamPie/releases). You do not need to unpack it.
+2. Write it to an SD card of 8 GB or more with [Raspberry Pi Imager](https://www.raspberrypi.com/software/): choose **Use custom** and pick the file. If it offers to apply settings, say no. **Writing erases the card.**
+
+To check the download first, compare its SHA-256 with `SteamPie-1.0.img.xz.sha256` from the same page.
+
 ## First start
 
-1. Build the image (see below), write it to an SD card, put it in the Pi, connect HDMI and power.
+1. Put the card in the Pi, connect HDMI and power.
 2. Connect a controller. Use a USB cable or receiver, or put a Bluetooth controller in pairing mode while the screen says it is looking for one.
 3. Choose your Wi-Fi and type its password with the controller. A network cable works without setup.
-4. Steam Link opens. Pair it with your PC once.
+4. SteamPie downloads the Steam Link app from Valve (about 30 MB, once) and opens it. Pair it with your PC once.
 
 After that, SteamPie connects and opens Steam Link by itself.
 
@@ -63,9 +70,9 @@ You need Docker, about 15 GB of free space and an internet connection. It takes 
 
     bash make-image.sh
 
-This downloads Raspberry Pi OS Lite from Raspberry Pi and the Steam Link app from Valve, checks both, and leaves the image in `build/steampie.img`. The finished image contains Valve's app, so build your own instead of sharing the file.
+This downloads Raspberry Pi OS Lite from Raspberry Pi, checks it, and leaves the image in `build/steampie.img` and a compressed copy next to it. It also downloads the Steam Link app, only to read which packages it needs. The app is not put in the image.
 
-Write the image to an SD card with Raspberry Pi Imager. On Windows, `Write-Card.ps1` does the same and compares the card with the image afterwards. **Writing erases the card.**
+Write the image to an SD card as described under Install. On Windows, `Write-Card.ps1` also does that and compares the card with the image afterwards. **Writing erases the card.**
 
 | Folder | Contents |
 | --- | --- |
@@ -90,6 +97,12 @@ The test scripts expect the project at `/host` and a work volume at `/w` in a pr
 - Networks that need a sign-in on a web page do not work. Use a phone hotspot instead.
 - The official Xbox Wireless Adapter does not work. Use Bluetooth or a cable.
 
-## Other people's software
+## License and other people's software
 
-Steam Link is made by Valve Corporation and is covered by the Steam Subscriber Agreement. It is not part of this project. Raspberry Pi OS, Tailscale and the other parts keep their own licences. SteamPie is not made or endorsed by Valve or Raspberry Pi.
+SteamPie's own files are under the MIT license, see `LICENSE`.
+
+Steam Link is made by Valve Corporation and is covered by the Steam Subscriber Agreement. It is not part of this project and not in the image. Each SteamPie downloads it from Valve on its first start and installs it only if Valve's signature on it is valid.
+
+The image is built on Raspberry Pi OS and contains packages from Debian, Raspberry Pi and Tailscale. They keep their own licenses, which are in `/usr/share/doc` in the image. `SteamPie-1.0-packages.txt` on the release page lists every package and version. Their source code is available from [Debian](https://sources.debian.org), [Raspberry Pi](https://archive.raspberrypi.com/debian/) and [Tailscale](https://github.com/tailscale/tailscale).
+
+SteamPie is not made or endorsed by Valve or Raspberry Pi.

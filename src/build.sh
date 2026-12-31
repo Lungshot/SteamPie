@@ -3,7 +3,7 @@
 set -e
 S=/tmp/src; export DEBIAN_FRONTEND=noninteractive
 dpkg -s xwayland >/dev/null 2>&1 || apt-get install -y -qq --no-install-recommends xwayland >/tmp/apt2.log 2>&1
-install -d /opt/steampie; install -m755 $S/{helper.py,menu.py,escape.py,paint.py,session.sh} /opt/steampie/; install -m644 $S/{menu-logo,splash}.png /opt/steampie/
+install -d /opt/steampie; install -m755 $S/{helper.py,menu.py,getapp.py,escape.py,paint.py,session.sh} /opt/steampie/; install -m644 $S/{menu-logo.png,splash.png,valve-key.gpg} /opt/steampie/
 id steam >/dev/null 2>&1 || useradd -m -s /bin/bash steam
 usermod -aG video,render,input,audio,plugdev,bluetooth,netdev,tty steam; passwd -l steam >/dev/null
 echo 'steam ALL=(root) NOPASSWD: /opt/steampie/helper.py' >/etc/sudoers.d/steampie-menu; chmod 440 /etc/sudoers.d/steampie-menu; visudo -cq
@@ -12,14 +12,10 @@ echo '[ "$(tty)" = /dev/tty1 ] && exec /opt/steampie/session.sh' >/home/steam/.b
 # automatic sign-in on the TV
 install -d /etc/systemd/system/getty@tty1.service.d
 printf '[Service]\nExecStart=\nExecStart=-/sbin/agetty --skip-login --login-options "-f steam" --noclear --noreset --noissue --nohostname %%I $TERM\nTTYVTDisallocate=no\nTTYReset=no\nTTYVHangup=no\n' >/etc/systemd/system/getty@tty1.service.d/autologin.conf
-# Valve app, signature checked with the key in Valve's own launcher
-A=$(ls $S/dl/steamlink-rpi-*.tar.gz); G=$(mktemp -d); chmod 700 $G
-sed -n '/BEGIN PGP/,/END PGP/p' /usr/bin/steamlink | gpg -q --homedir $G --import 2>/dev/null
-gpg --homedir $G --status-fd 1 --verify $A.sig $A 2>/dev/null | grep -q 'VALIDSIG BA23DAE64102FBE0BB140CE5387C648A24C0E740' && echo 'Valve signature: valid' || { echo 'The Steam Link download is not signed by Valve. Stopping.'; exit 1; }
-gpgconf --homedir $G --kill all; rm -rf $G
-D=/home/steam/.local/share/SteamLink; rm -rf $D; install -d $D; tar xzf $A -C $D --strip-components=1
-echo "https://media.steampowered.com/steamlink/rpi/trixie/arm64/$(basename $A)" >$D/.version
-install -m644 $D/udev/rules.d/56-steamlink.rules /usr/lib/udev/rules.d/; echo uinput >/etc/modules-load.d/steamlink.conf
+# Valve's Steam Link app is not in the image: getapp.py downloads it from Valve on the first start. Access to controllers and virtual input devices for it:
+printf 'SUBSYSTEM=="usb", GROUP="plugdev"\nKERNEL=="hidraw*", GROUP="input", MODE:="0660"\nKERNEL=="uinput", GROUP="input", MODE:="0660"\n' >/usr/lib/udev/rules.d/56-steamlink.rules
+echo uinput >/etc/modules-load.d/steamlink.conf
+[ ! -e /usr/bin/steamlink ] && [ ! -e /home/steam/.local/share/SteamLink ] || { echo "Valve's software is in the image. Stopping."; exit 1; }
 chown -R steam:steam /home/steam
 # radios on at boot
 cat >/etc/systemd/system/steampie-radio.service <<'U'

@@ -23,6 +23,7 @@ def fake(action, **a):
             'ssh_info': {'user': 'steampie', 'on': True, 'addresses': ['192.168.1.44', '100.90.1.2'], 'changed': False},
             'bt_pair': {'paired': {'name': 'Pro Controller', 'connected': True}}}.get(action, {})}
 menu.helper = fake
+menu.getapp.installed = lambda: state.get('app', True)
 def events(self):
     if script:
         s = script[0]
@@ -87,6 +88,8 @@ off = fake
 menu.helper = lambda a, **k: {'ok': True, 'state': 'Running', 'address': '100.90.1.2', 'peers': ['living-room-pc', 'laptop'], 'url': ''} if a == 'ts_status' else off(a, **k)
 case('tailscale on', lambda: menu.tailscale(ui), ['shot:17-tson', 'back']); menu.helper = fake
 case('options', lambda: menu.options(ui), ['ok', 'shot:11-options', 'back']); print('   saved:', menu.load())
+menu.getapp.get = lambda p: {'ok': True, 'new': False}
+case('update', lambda: menu.options(ui), ['up', 'ok', 'shot:28-update', 'ok', 'back'])
 case('ssh password', lambda: menu.remote(ui), ['shot:14-ssh', 'ok', 'shot:15-sshkeys'] + typed('New#pass12') + ['done', 'shot:16-sshdone', 'ok', 'back'], ('ssh_password', {'password': 'New#pass12'}))
 case('ssh cancel', lambda: menu.remote(ui), ['ok', 'back', 'back'])
 print('   changed without typing:', any(c[0] == 'ssh_password' for c in calls))
@@ -96,6 +99,17 @@ case('time zone, elsewhere', lambda: menu.timezone(ui), ['shot:23-abroad', 'ok',
 case('page keys, then back out', lambda: menu.timezone(ui), ['ok', 'ok', 'right', 'right', 'left', 'back', 'back', 'back']); print('   changed without choosing:', any(c[0] == 'tz_set' for c in calls))
 sys.argv[:] = ['menu', 'menu']; case('main -> start', menu.main, ['shot:12-main', 'down', 'ok', 'shot:13-network', 'back', 'up', 'ok'])
 state['online'] = 'yes'; sys.argv[:] = ['menu', 'boot']; case('boot online goes straight on', menu.main, [])
+# Steam Link is not in the image: a first start with internet downloads it, a failure says so and leaves the menu usable
+import time
+def fetched(ok):
+    def get(p):
+        calls.append(('get', {})); p['percent'] = 42; time.sleep(0 if script else .3)
+        if ok: state['app'] = True
+        return {'ok': True, 'new': True} if ok else {'ok': False, 'error': 'Steam Link could not be downloaded from Valve. Check the network and try again.'}
+    return get
+state['app'] = False; menu.getapp.get = fetched(True); case('first start downloads Steam Link', menu.main, [], ('get', {}))
+state['app'] = False; seq = iter([fetched(False), fetched(True)]); menu.getapp.get = lambda p: next(seq)(p)
+case('download fails, trying again works', menu.main, ['shot:26-nodownload', 'ok', 'shot:27-aftermenu', 'ok'], ('get', {})); print('   tried', len([c for c in calls if c[0] == 'get']), 'times')
 # first start without a controller while Bluetooth fails twice: it must keep looking by itself, not wait for a button nobody can press
 state['pad'] = False; looks = []
 def flaky(a, **k):
