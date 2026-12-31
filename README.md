@@ -56,7 +56,7 @@ Write the image to an SD card with Raspberry Pi Imager. On Windows, `Write-Card.
 | --- | --- |
 | `src` | The menu, its helper and the build steps |
 | `art` | The logo and the script that makes the boot and menu pictures from it |
-| `test` | Menu tests and emulator scripts |
+| `test` | Menu tests, emulator scripts, and `signin.sh`, `onpi.sh` and `updown.sh` for checking a real Pi over SSH |
 
 ## Testing without a Raspberry Pi 5
 
@@ -66,6 +66,9 @@ The test scripts expect the project at `/host` and a work volume at `/w` in a pr
 
 ## Good to know
 
+- Use a USB-C supply that gives 5 V at 5 A, like Raspberry Pi's 27 W one. With a 3 A supply, a Pi 5 reported low voltage at every start.
+- You can turn it off by pulling the plug. It is ready again less than 30 seconds after you plug it back in.
+- It starts without a controller too, and then waits on the "Pair a controller" screen.
 - Video output is 1080p at 60 Hz.
 - Wi-Fi uses United States radio rules, and the clock uses US Central time.
 - Networks that need a sign-in on a web page do not work. Use a phone hotspot instead.
