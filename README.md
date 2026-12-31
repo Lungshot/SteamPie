@@ -1,0 +1,76 @@
+# SteamPie
+
+SteamPie turns a Raspberry Pi 5 into a box that does one thing: stream games from your PC with Steam Link. You control it entirely with a game controller. No keyboard is needed.
+
+It is built on Raspberry Pi OS Lite (Debian 13, 64-bit) and has no desktop.
+
+## First start
+
+1. Build the image (see below), write it to an SD card, put it in the Pi, connect HDMI and power.
+2. Connect a controller. Use a USB cable or receiver, or put a Bluetooth controller in pairing mode while the screen says it is looking for one.
+3. Choose your Wi-Fi and type its password with the controller. A network cable works without setup.
+4. Steam Link opens. Pair it with your PC once.
+
+After that, SteamPie connects and opens Steam Link by itself.
+
+## The menu
+
+Hold **Start and Select** (**+ and −** on a Nintendo controller) for 5 seconds to leave Steam Link and open the menu.
+
+| Entry | What it does |
+| --- | --- |
+| Start Steam Link | Opens Steam Link |
+| Network | Wi-Fi, automatic or manual IP address, saved networks |
+| Controllers | Pair or remove Bluetooth controllers |
+| Tailscale | Connect to your own private network; sign in by scanning a code with your phone |
+| Steam Link options | Connect to the PC by itself, display mode, update |
+| Remote access | Shows the SSH address and changes the SSH password |
+| Power | Shut down or restart |
+
+## Remote access (SSH)
+
+SSH is on from the first start.
+
+| | |
+| --- | --- |
+| User | `steampie` |
+| Password | `steampie` |
+
+    ssh steampie@<address shown under Remote access>
+
+**Change this password before you use SteamPie on a network you share with others.** Everyone who reads this page knows it, and the account has full control of the Pi. To change it, open the menu and choose **Remote access**, then **Change password**.
+
+SSH accepts passwords only. Keys are turned off, and no other account can sign in.
+
+## Build the image
+
+You need Docker, about 15 GB of free space and an internet connection. It takes about 10 minutes.
+
+    bash make-image.sh
+
+This downloads Raspberry Pi OS Lite from Raspberry Pi and the Steam Link app from Valve, checks both, and leaves the image in `build/steampie.img`. The finished image contains Valve's app, so build your own instead of sharing the file.
+
+Write the image to an SD card with Raspberry Pi Imager. On Windows, `Write-Card.ps1` does the same and compares the card with the image afterwards. **Writing erases the card.**
+
+| Folder | Contents |
+| --- | --- |
+| `src` | The menu, its helper and the build steps |
+| `art` | The logo and the script that makes the boot and menu pictures from it |
+| `test` | Menu tests and emulator scripts |
+
+## Testing without a Raspberry Pi 5
+
+QEMU has no Raspberry Pi 5 board. `test/pi5.sh` gets close: it starts the finished image, unchanged, with the Pi 5's own kernel and start-up file on an emulated Cortex-A76. The screen, network and storage are virtual, and `test/mkdrivers5.sh` builds the drivers for them. Nothing here tests the Pi 5's real HDMI, sound, Wi-Fi, Bluetooth or video decoding.
+
+The test scripts expect the project at `/host` and a work volume at `/w` in a privileged Debian container, as in `make-image.sh`.
+
+## Good to know
+
+- Video output is 1080p at 60 Hz.
+- Wi-Fi uses United States radio rules, and the clock uses US Central time.
+- Networks that need a sign-in on a web page do not work. Use a phone hotspot instead.
+- The official Xbox Wireless Adapter does not work. Use Bluetooth or a cable.
+
+## Other people's software
+
+Steam Link is made by Valve Corporation and is covered by the Steam Subscriber Agreement. It is not part of this project. Raspberry Pi OS, Tailscale and the other parts keep their own licences. SteamPie is not made or endorsed by Valve or Raspberry Pi.

@@ -1,0 +1,8 @@
+# made or downloaded while building; Valve's app must not be republished
+build/
+download/
+inspect/
+shots/
+keys.txt
+*.log
+__pycache__/
