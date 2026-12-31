@@ -337,8 +337,6 @@ def ts_off(a):
     return {}
 
 
-# ---------- power ----------
-
 # ---------- remote access ----------
 
 SSH_USER, SSH_MARK = 'steampie', '/var/lib/steampie-ssh-password-changed'
@@ -363,6 +361,31 @@ def ssh_password(a):
     return {}
 
 
+# ---------- time zone ----------
+
+def tz_list():
+    return run('timedatectl', 'list-timezones', timeout=10, check=True).split()
+
+
+def tz_info(a):
+    return {'zone': os.path.realpath('/etc/localtime').partition('/zoneinfo/')[2] or 'UTC', 'zones': tz_list()}
+
+
+def tz_set(a):
+    zone = a.get('zone')
+    if zone not in tz_list():
+        raise Fail('Unknown time zone.')
+    run('timedatectl', 'set-timezone', zone, timeout=20, check=True)
+    with open('/etc/timezone', 'w') as f:
+        f.write(zone + '\n')
+    os.sync()  # the plug may be pulled right after this
+    if os.path.realpath('/etc/localtime') != os.path.realpath('/usr/share/zoneinfo/' + zone):
+        raise Fail('The time zone was not changed. Try again.')
+    return {}
+
+
+# ---------- power ----------
+
 def power(a):
     if a.get('what') not in ('reboot', 'poweroff'):
         raise Fail('Unknown action.')
@@ -371,7 +394,7 @@ def power(a):
 
 
 ACTIONS = {f.__name__: f for f in (net_status, wifi_scan, saved, wifi_connect, net_up, net_forget, ip_set,
-                                   bt_list, bt_pair, bt_remove, ts_status, ts_on, ts_off, ssh_info, ssh_password, power)}
+                                   bt_list, bt_pair, bt_remove, ts_status, ts_on, ts_off, ssh_info, ssh_password, tz_info, tz_set, power)}
 
 
 def main():

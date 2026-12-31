@@ -27,6 +27,7 @@ Hold **Start and Select** (**+ and −** on a Nintendo controller) for 5 seconds
 | Tailscale | Connect to your own private network; sign in by scanning a code with your phone |
 | Steam Link options | Connect to the PC by itself, display mode, update |
 | Remote access | Shows the SSH address and changes the SSH password |
+| Time zone | US zones, or any region and city |
 | Power | Shut down or restart |
 
 ## Screenshots
@@ -39,6 +40,7 @@ The networks and devices shown are examples.
 | ![Choose a Wi-Fi network](docs/screenshots/wifi.png)<br>Choose a Wi-Fi network | ![Type with the controller](docs/screenshots/keyboard.png)<br>Type with the controller |
 | ![Controllers and button swaps](docs/screenshots/controllers.png)<br>Controllers and button swaps | ![Tailscale](docs/screenshots/tailscale.png)<br>Tailscale |
 | ![Steam Link options](docs/screenshots/options.png)<br>Steam Link options | ![Remote access](docs/screenshots/remote-access.png)<br>Remote access |
+| ![Time zone](docs/screenshots/time-zone.png)<br>Time zone | |
 
 ## Remote access (SSH)
 
@@ -84,7 +86,7 @@ The test scripts expect the project at `/host` and a work volume at `/w` in a pr
 - You can turn it off by pulling the plug. It is ready again less than 30 seconds after you plug it back in.
 - It starts without a controller too, and then waits on the "Pair a controller" screen.
 - Video output is 1080p at 60 Hz.
-- Wi-Fi uses United States radio rules, and the clock uses US Central time.
+- Wi-Fi uses United States radio rules, and the clock starts on US Central time. Change it in the menu under Time zone.
 - Networks that need a sign-in on a web page do not work. Use a phone hotspot instead.
 - The official Xbox Wireless Adapter does not work. Use Bluetooth or a cable.
 

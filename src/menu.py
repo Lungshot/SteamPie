@@ -3,7 +3,7 @@
 
 Exit codes tell session.sh what to do next: 0 start Steam Link, 10 start it and check for an update.
 """
-import json, os, pathlib, re, subprocess, sys, threading, time
+import datetime, json, os, pathlib, re, subprocess, sys, threading, time, zoneinfo
 os.environ.setdefault('PYGAME_HIDE_SUPPORT_PROMPT', '1')
 os.environ.setdefault('SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS', '1')
 import pygame
@@ -224,18 +224,19 @@ class UI:
     # ----- screens -----
     def menu(self, title, rows, note='', poll=None, start=0, back='Back'):
         """rows: (label, detail, value). Returns the value, or None for back."""
-        i, top = min(start, max(0, len(rows) - 1)), 0
+        i, top, fit = min(start, max(0, len(rows) - 1)), 0, len(rows)
         while True:
             for e in self.events():
                 if e == 'up' and rows: i = (i - 1) % len(rows)
                 elif e == 'down' and rows: i = (i + 1) % len(rows)
+                elif e in ('left', 'right') and len(rows) > fit: i = max(0, min(len(rows) - 1, i + (fit if e == 'right' else -fit)))
                 elif e in ('ok', 'done') and rows: return rows[i][2]
                 elif e == 'back' and back: return None
             if poll:
                 r = poll()
                 if r is not None: return r
             u = self.u
-            self.frame(title, 'Up/Down  Move      {A}  Select' + (f'      {{B}}  {back}' if back else ''))
+            self.frame(title, 'Up/Down  Move      ' + ('Left/Right  Page      ' if len(rows) > fit else '') + '{A}  Select' + (f'      {{B}}  {back}' if back else ''))
             y = 175 * u
             for line in self.wrap(note, self.small, self.w - 240 * u) if note else []:
                 self.text(line, self.small, DIM, 120 * u, y); y += 40 * u
@@ -574,6 +575,50 @@ def remote(ui):
             ui.message('Password changed', f"Sign in as {s['user']} with the new password from now on.", GOOD)
 
 
+US_ZONES = (('Eastern', 'America/New_York'), ('Central', 'America/Chicago'), ('Mountain', 'America/Denver'), ('Arizona', 'America/Phoenix'),
+            ('Pacific', 'America/Los_Angeles'), ('Alaska', 'America/Anchorage'), ('Hawaii', 'Pacific/Honolulu'))
+
+
+def clock(zone):
+    try: return datetime.datetime.now(zoneinfo.ZoneInfo(zone)).strftime('%a %I:%M %p').replace(' 0', ' ')
+    except Exception: return ''
+
+
+def place(zone):
+    return zone.replace('_', ' ').replace('/', ', ')
+
+
+def timezone(ui):
+    while True:
+        r = ui.busy('Time zone', 'Checking…', helper, 'tz_info')
+        if failed(ui, r): return
+        now = r['zone']; names = {z: n for n, z in US_ZONES}
+        rows = [(n, clock(z), z) for n, z in US_ZONES] + [('Somewhere else', 'Choose a region and city', '')]
+        at = [z for _, _, z in rows].index(now) if now in names else len(rows) - 1
+        zone = ui.menu('Time zone', rows, f"Now: {names.get(now) or place(now)}   {clock(now)}", start=at)
+        if zone is None: return
+        if not zone:
+            zone = elsewhere(ui, r['zones'], now)
+            if not zone: continue
+        if failed(ui, ui.busy('Time zone', 'Saving…', helper, 'tz_set', zone=zone)): continue
+        return ui.message('Time zone', f"Set to {names.get(zone) or place(zone)}. It is {clock(zone)}.", GOOD, 4)
+
+
+def elsewhere(ui, zones, now):
+    regions = {}
+    for z in zones:
+        area, _, city = z.partition('/')
+        if city and area != 'Etc': regions.setdefault(area, []).append((place(city), clock(z), z))
+    names, area = sorted(regions), now.partition('/')[0]
+    while True:
+        area = ui.menu('Region', [(n, f"{len(regions[n])} place{'s' * (len(regions[n]) > 1)}", n) for n in names] + [('UTC', clock('UTC'), 'UTC')],
+                       start=names.index(area) if area in regions else 0)
+        if area in (None, 'UTC'): return area
+        cities = sorted(regions[area])
+        zone = ui.menu(area, cities, 'Choose the nearest city in your time zone.', start=next((i for i, c in enumerate(cities) if c[2] == now), 0))
+        if zone: return zone
+
+
 def power(ui):
     pick = ui.menu('Power', [('Shut down', '', 'poweroff'), ('Restart', '', 'reboot')])
     if pick:
@@ -608,7 +653,8 @@ def main():
     at = 0
     while True:
         rows = [('Start Steam Link', '', 'start'), ('Network', 'Wi-Fi and IP settings', network), ('Controllers', 'Pair, remove, swap buttons', controllers),
-                ('Tailscale', '', tailscale), ('Steam Link options', '', options), ('Remote access', 'SSH', remote), ('Power', 'Shut down or restart', power)]
+                ('Tailscale', '', tailscale), ('Steam Link options', '', options), ('Remote access', 'SSH', remote),
+                ('Time zone', '', timezone), ('Power', 'Shut down or restart', power)]
         pick = ui.menu('SteamPie', rows, note, start=at, back='')
         note = ''
         if pick == 'start': sys.exit(0)

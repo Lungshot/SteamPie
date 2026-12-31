@@ -10,6 +10,7 @@ NETS = [{'ssid': 'HomeNet-5G', 'signal': 92, 'security': 'WPA2 WPA3', 'active': 
        [{'ssid': f'Neighbor {i}', 'signal': 30 - i, 'security': 'WPA2', 'active': False, 'saved': False} for i in range(8)]
 LINK = {'uuid': 'u1', 'type': 'wifi', 'name': 'HomeNet-5G', 'address': '192.168.1.44/24', 'gateway': '192.168.1.1', 'dns': '192.168.1.1', 'manual': False}
 state = {'online': 'no'}
+ZONES = sorted(z for z in __import__('zoneinfo').available_timezones() if '/' in z) + ['UTC']
 def fake(action, **a):
     calls.append((action, a))
     if action == 'wifi_connect': state['online'] = 'yes'
@@ -18,6 +19,7 @@ def fake(action, **a):
             'net_up': {'online': 'portal'}, 'ip_set': {'online': 'yes'}, 'ts_status': {'state': 'NeedsLogin', 'url': '', 'peers': []},
             'ts_on': {'state': 'NeedsLogin', 'url': 'https://login.tailscale.com/a/EXAMPLE'},
             'bt_list': {'devices': [{'mac': 'A', 'name': 'Pro Controller', 'connected': True, 'battery': '80'}]},
+            'tz_info': {'zone': state.get('zone', 'America/Chicago'), 'zones': ZONES}, 'tz_set': {},
             'ssh_info': {'user': 'steampie', 'on': True, 'addresses': ['192.168.1.44', '100.90.1.2'], 'changed': False},
             'bt_pair': {'paired': {'name': 'Pro Controller', 'connected': True}}}.get(action, {})}
 menu.helper = fake
@@ -88,6 +90,10 @@ case('options', lambda: menu.options(ui), ['ok', 'shot:11-options', 'back']); pr
 case('ssh password', lambda: menu.remote(ui), ['shot:14-ssh', 'ok', 'shot:15-sshkeys'] + typed('New#pass12') + ['done', 'shot:16-sshdone', 'ok', 'back'], ('ssh_password', {'password': 'New#pass12'}))
 case('ssh cancel', lambda: menu.remote(ui), ['ok', 'back', 'back'])
 print('   changed without typing:', any(c[0] == 'ssh_password' for c in calls))
+case('time zone, US', lambda: menu.timezone(ui), ['shot:21-timezone', 'up', 'ok', 'shot:22-zoneset', 'ok'], ('tz_set', {'zone': 'America/New_York'}))
+state['zone'] = 'Europe/Paris'
+case('time zone, elsewhere', lambda: menu.timezone(ui), ['shot:23-abroad', 'ok', 'shot:24-region', 'ok', 'shot:25-cities', 'up', 'down', 'ok', 'ok'], ('tz_set', {'zone': 'Europe/Paris'}))
+case('page keys, then back out', lambda: menu.timezone(ui), ['ok', 'ok', 'right', 'right', 'left', 'back', 'back', 'back']); print('   changed without choosing:', any(c[0] == 'tz_set' for c in calls))
 sys.argv[:] = ['menu', 'menu']; case('main -> start', menu.main, ['shot:12-main', 'down', 'ok', 'shot:13-network', 'back', 'up', 'ok'])
 state['online'] = 'yes'; sys.argv[:] = ['menu', 'boot']; case('boot online goes straight on', menu.main, [])
 # first start without a controller while Bluetooth fails twice: it must keep looking by itself, not wait for a button nobody can press
